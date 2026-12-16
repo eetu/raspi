@@ -268,14 +268,14 @@ A systemd timer (`tasks/network_monitor.py`) runs every 15 minutes, checks the j
 To wire a new service into SSO:
 
 1. Add an entry to `KANIDM_OIDC_CLIENTS` in `group_data/all.py` (set `disable_pkce=True` if the client doesn't support it). Mirror the change to `group_data/all.example.py`.
-2. In the service task, look up the entry with `KANIDM_OIDC_CLIENTS.get(name)` and only configure SSO when both the entry exists *and* `bw.kanidm_oidc_secret(...)` returns non-empty. This keeps OIDC truly optional — removing the entry (or starting with an empty dict) deploys the service without SSO; the empty-secret guard also handles the first deploy where the secret hasn't been generated yet.
+2. In the service task, look up the entry with `KANIDM_OIDC_CLIENTS.get(name)` and only configure SSO when both the entry exists *and* `vault.kanidm_oidc_secret(...)` returns non-empty. This keeps OIDC truly optional — removing the entry (or starting with an empty dict) deploys the service without SSO; the empty-secret guard also handles the first deploy where the secret hasn't been generated yet.
 3. Place the `local.include("tasks/{service}.py")` line *after* `tasks/kanidm_oidc.py` in `deploy.py` so the secret exists by the time the service task runs on deploy 2.
 
 ### Two integration variants
 
 Pick whichever the service supports — the gating logic is the same in both:
 
-**Env-based** (Vaultwarden, Beszel, Gatus): the service reads OIDC config from environment variables. `tasks/secrets.py` writes them to `/etc/secrets/{service}.env` only when `bw.kanidm_oidc_secret(...)` returns non-empty, and the service task includes the env file via `EnvironmentFile=` in its unit/quadlet. No post-deploy API call needed.
+**Env-based** (Vaultwarden, Beszel, Gatus): the service reads OIDC config from environment variables. `tasks/secrets.py` writes them to `/etc/secrets/{service}.env` only when `vault.kanidm_oidc_secret(...)` returns non-empty, and the service task includes the env file via `EnvironmentFile=` in its unit/quadlet. No post-deploy API call needed.
 
 **REST-based** (Memos): the service has no OIDC env vars and exposes a REST API to register identity providers post-startup. `tasks/secrets.py` writes the client secret into `/etc/secrets/{service}.env` (along with bootstrap admin credentials), then the service task adds a `server.shell` step that, in order:
 
@@ -472,11 +472,11 @@ Notes:
 
 ## Backups (restic)
 
-`tasks/restic.py` snapshots service state from `RESTIC["paths"]` to an encrypted repository on the `backups` CIFS share. Daily timer at 03:30 (`raspi-backup.timer`); weekly prune at Sun 04:30 (`raspi-prune.timer`, repo lock declared via `Conflicts=raspi-backup.service` so they cannot overlap, ntfy alert on failure). Repo password lives in the `restic` vault item.
+`tasks/restic.py` snapshots service state from `RESTIC["paths"]` to an encrypted repository on the `backups` CIFS share. Daily timer at 03:30 (`raspi-backup.timer`); weekly prune at Sun 04:30 (`raspi-prune.timer`, ntfy alert on failure — the daily backup has no such alert). Prune declares `Conflicts=raspi-backup.service`, which makes systemd **stop** a backup that is still running when prune starts, not wait for it. Repo password lives in the `restic` vault item.
 
 When adding a service with persistent state, append `/var/lib/{service}` to `RESTIC["paths"]` so future blank-slate restores cover it. Add regenerable subdirectories (caches, derived artwork, search indexes) to `RESTIC["excludes"]` to keep snapshots small and avoid overflowing tmpfs `/tmp` during packing.
 
-**Restore-on-blank** runs at deploy time before any service starts. Triggered either interactively (blank Pi + repo present + TTY) or via `RESTORE=true` env var (cold-start case where the NAS share isn't mounted at plan time yet). Idempotent — `/var/lib/.restic-restored` stamp file blocks subsequent restores until removed.
+**Restore-on-blank** runs at deploy time before the app tasks, but after `unbound`, `pihole` and `traefik`, which need a restart to pick up restored state. Triggered either interactively (blank Pi + repo present + TTY) or via `RESTORE=true` env var (cold-start case where the NAS share isn't mounted at plan time yet). Idempotent — `/var/lib/.restic-restored` stamp file blocks subsequent restores until removed.
 
 ## Ports in use
 
