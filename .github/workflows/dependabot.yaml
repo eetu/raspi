@@ -16,4 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: eetu/actions/dependabot@3beb84ef8477a7a2ae4836b7aa69ceef77cf305f # v1.1.0
+      - uses: eetu/actions/dependabot@9d9656aa57feefedc4bea3b21943b56199f8bfa3 # v1.3.0
+        with:
+          app-client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
