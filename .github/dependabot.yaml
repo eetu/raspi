@@ -9,16 +9,19 @@ updates:
       semver-major-days: 14
       semver-minor-days: 7
       semver-patch-days: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
+  # github-actions only honours `default-days`: the semver-* keys break its parsing.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     cooldown:
       default-days: 7
-      semver-major-days: 14
-      semver-minor-days: 7
-      semver-patch-days: 5
     groups:
       actions:
         patterns: ["*"]
